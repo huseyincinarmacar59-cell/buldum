@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Buldum">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Buldum</title>
+<meta name="claude:search" content="Kıyafet bulan alışveriş uygulaması: gündelik dille ne istediğini yazarsın, Türkiye'deki mağazalardan ürün kartları ve direkt linkler gelir, sonra daha ucuzu ya da başka rengi diye daraltırsın. Favoriler, fiyat takibi grafiği ve profil bedenleri var. Apple tarzı cam (Liquid Glass) alt bar, siyah beyaz sade arayüz.">
+<script src="config.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --bg2:#f2f2f7; --fill:#f2f2f4; --label:#000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.14); --tint:#4c7000; --acc:#d6ff1a; --acc-ink:#111; --green:#248a3d; --red:#d70015;
+  --glass:rgba(255,255,255,.38); --glass-brd:rgba(255,255,255,.75); --glass-shadow:inset 1px 1px 1px -.5px rgba(255,255,255,.95), inset -1px -1px 1px -.5px rgba(255,255,255,.8), inset 3px 3px .5px -3.5px rgba(0,0,0,.45), inset -3px -3px .5px -3.5px rgba(0,0,0,.4), inset 0 0 10px 4px rgba(255,255,255,.45), inset 0 0 2px 2px rgba(0,0,0,.03), 0 10px 30px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+  --amb1:rgba(214,255,26,.30); --amb2:rgba(120,140,160,.16);
+  --glass-hi:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0) 55%);
+  --sheet:rgba(250,250,252,.92); --scrim:rgba(0,0,0,.25);
+  --primary-bg:#000; --primary-fg:#fff;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]){
+    --bg:#000; --bg2:#1c1c1e; --fill:#151517; --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.5); --tint:#d6ff1a; --green:#30d158; --red:#ff453a;
+    --glass:rgba(34,34,38,.36); --glass-brd:rgba(255,255,255,.14); --glass-shadow:inset 3px 3px .5px -3.5px rgba(255,255,255,.09), inset -3px -3px .5px -3.5px rgba(255,255,255,.85), inset 1px 1px 1px -.5px rgba(255,255,255,.6), inset -1px -1px 1px -.5px rgba(255,255,255,.6), inset 0 0 6px 6px rgba(255,255,255,.10), inset 0 0 2px 2px rgba(255,255,255,.05), 0 12px 36px rgba(0,0,0,.6);
+    --amb1:rgba(214,255,26,.16); --amb2:rgba(90,110,255,.10);
+    --glass-hi:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 50%);
+    --sheet:rgba(28,28,30,.9); --scrim:rgba(0,0,0,.5);
+    --primary-bg:#fff; --primary-fg:#000;
+  }
+}
+:root[data-theme=dark]{
+    --bg:#000; --bg2:#1c1c1e; --fill:#151517; --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.5); --tint:#d6ff1a; --green:#30d158; --red:#ff453a;
+    --glass:rgba(34,34,38,.36); --glass-brd:rgba(255,255,255,.14); --glass-shadow:inset 3px 3px .5px -3.5px rgba(255,255,255,.09), inset -3px -3px .5px -3.5px rgba(255,255,255,.85), inset 1px 1px 1px -.5px rgba(255,255,255,.6), inset -1px -1px 1px -.5px rgba(255,255,255,.6), inset 0 0 6px 6px rgba(255,255,255,.10), inset 0 0 2px 2px rgba(255,255,255,.05), 0 12px 36px rgba(0,0,0,.6);
+    --amb1:rgba(214,255,26,.16); --amb2:rgba(90,110,255,.10);
+    --glass-hi:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 50%);
+    --sheet:rgba(28,28,30,.9); --scrim:rgba(0,0,0,.5);
+    --primary-bg:#fff; --primary-fg:#000;
+  }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--label);font-family:var(--font);-webkit-font-smoothing:antialiased;font-size:17px;letter-spacing:-.41px}
+body{min-height:100dvh;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
+input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+svg{display:block}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Cam yuzey */
+.glass{position:relative;background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(180%);
+  backdrop-filter:blur(14px) saturate(180%);backdrop-filter:url(#lg) blur(6px) saturate(180%);box-shadow:var(--glass-shadow)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--glass-hi);pointer-events:none;opacity:.35}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 30% at 85% 8%,var(--amb1),transparent 70%),radial-gradient(45% 35% at 10% 95%,var(--amb1),transparent 70%),radial-gradient(50% 40% at 0% 40%,var(--amb2),transparent 70%)}
+body{background:transparent}html{background:var(--bg)}
+
+main{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 190px);max-width:760px;margin:0 auto}
+.view{display:none}
+.view.on{display:block;animation:fade .28s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;margin:6px 0 18px}
+.lt{font-size:34px;font-weight:700;letter-spacing:.37px;line-height:41px;margin:0}
+.lt.brand span{background:linear-gradient(transparent 58%,var(--acc) 58%,var(--acc) 92%,transparent 92%);padding:0 3px;margin:0 -3px}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--label)}
+.sub{color:var(--label2);font-size:15px;letter-spacing:-.24px;margin:-10px 0 18px}
+
+/* Bos ekran */
+.empty{padding-top:5vh}
+.empty h2{font-size:44px;font-weight:800;letter-spacing:-.5px;line-height:1.02;margin:0 0 14px}
+.empty h2 em{font-style:normal;color:var(--tint)}
+.empty p{color:var(--label2);font-size:17px;line-height:23px;margin:0 0 28px;letter-spacing:-.3px;max-width:34ch}
+.exh{font-size:13px;color:var(--label2);margin:0 0 10px;letter-spacing:-.08px}
+.examples{display:flex;flex-wrap:wrap;gap:10px}
+.examples button{border-radius:22px;padding:11px 16px;font-size:15px;letter-spacing:-.24px;text-align:left}
+.examples .ico{display:none}
+
+/* Sonuc bloklari */
+.turn{margin-bottom:34px}
+.turn-q{font-size:13px;color:var(--label2);letter-spacing:-.08px;margin-bottom:4px}
+.turn-t{font-size:22px;font-weight:700;letter-spacing:.35px;margin:0 0 4px;line-height:28px}
+.turn-m{font-size:13px;color:var(--label2);margin-bottom:14px;letter-spacing:-.08px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px 12px}
+@media (min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{display:block;text-align:left;width:100%;animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.ph{position:relative;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:var(--fill)}
+.ph img,.thumb img,.sh-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--label3)}
+.noimg span{font-size:15px;font-weight:600;letter-spacing:-.2px;color:var(--label2)}
+.ph .fav{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--label)}
+.ph .fav .ico{width:18px;height:18px;position:relative}
+.fav.on .ico{fill:#ff375f;stroke:#ff375f}
+.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.c-brand{font-size:12px;color:var(--label2);margin-top:9px;letter-spacing:0;font-weight:500}
+.c-name{font-size:15px;line-height:19px;letter-spacing:-.24px;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c-price{font-size:17px;font-weight:600;margin-top:4px}
+.c-store{font-size:12px;color:var(--label2);margin-top:1px;letter-spacing:0}
+
+.sk .ph{background:linear-gradient(90deg,var(--fill) 0%,var(--bg2) 50%,var(--fill) 100%);background-size:200% 100%;animation:sh 1.3s linear infinite}
+.sk .l{height:12px;border-radius:6px;margin-top:10px;background:var(--fill)}
+.sk .l.s{width:55%}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:18px -16px 0;padding:2px 16px 6px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 16px;border-radius:19px;font-size:15px;letter-spacing:-.24px}
+.note{background:var(--bg2);border-radius:16px;padding:16px;font-size:15px;line-height:20px;color:var(--label2);letter-spacing:-.24px}
+.note b{color:var(--label);font-weight:600}
+.note .btn{margin-top:12px}
+
+/* Alt bolum */
+.dock{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:10px;z-index:20;pointer-events:none;max-width:560px;margin:0 auto}
+.dock > *{pointer-events:auto}
+.composer{display:flex;align-items:flex-end;gap:8px;border-radius:26px;padding:6px 6px 6px 18px;min-height:52px}
+.composer textarea{flex:1;border:0;outline:0;background:none;resize:none;font-size:17px;line-height:22px;padding:9px 0;max-height:110px;position:relative}
+.composer textarea::placeholder{color:var(--label2)}
+.send{box-shadow:inset 1px 1px 1px -.5px rgba(255,255,255,.9),inset -1px -1px 2px rgba(0,0,0,.18),0 4px 14px rgba(170,210,0,.45);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink);flex:none;position:relative;transition:transform .2s, opacity .2s}
+.send:disabled{opacity:.55}
+.send:active{transform:scale(.9)}
+.send .ico{width:19px;height:19px;stroke-width:2.4}
+.tabbar{display:flex;border-radius:32px;padding:5px;height:64px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:27px;color:var(--label);font-size:10px;font-weight:500;letter-spacing:.1px;position:relative;transition:color .2s}
+.tab .ico{width:23px;height:23px}
+.tab.on{color:var(--tint)}
+.tab.on::after{content:"";position:absolute;inset:0;border-radius:27px;background:var(--acc);opacity:.5}
+.tab .dot{position:absolute;top:8px;left:calc(50% + 8px);min-width:16px;height:16px;border-radius:8px;background:#ff3b30;color:#fff;font-size:11px;font-weight:600;display:none;place-items:center;padding:0 4px}
+body.typing .tabbar{display:none}
+
+/* Liste (takip, profil) */
+.group{background:var(--bg2);border-radius:16px;overflow:hidden;margin-bottom:28px}
+.gh{font-size:13px;color:var(--label2);text-transform:uppercase;letter-spacing:-.08px;margin:0 16px 7px}
+.gf{font-size:13px;color:var(--label2);margin:-21px 16px 28px;letter-spacing:-.08px;line-height:18px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:44px;width:100%;text-align:left}
+.row + .row{box-shadow:0 -.5px 0 var(--sep)}
+.row .k{flex:1}
+.row .v{color:var(--label2)}
+.row select,.row input{border:0;outline:0;background:none;text-align:right;color:var(--label2);font-size:17px;-webkit-appearance:none;appearance:none;max-width:55%}
+.seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px;margin:12px 16px}
+.seg button{flex:1;height:30px;border-radius:7px;font-size:13px;font-weight:500;letter-spacing:-.08px}
+.seg button.on{color:#111;background:var(--acc)!important;box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]) .seg button.on{background:#636366}}
+:root[data-theme=dark] .seg button.on{background:#636366}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]) .lt.brand span{background:none;color:var(--acc)}}
+:root[data-theme=dark] .lt.brand span{background:none;color:var(--acc)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 14px}
+.tag{height:34px;padding:0 14px;border-radius:17px;background:var(--bg);font-size:15px;letter-spacing:-.24px}
+.tag.on{background:var(--acc);color:var(--acc-ink)}
+.switch{width:51px;height:31px;border-radius:16px;background:rgba(120,120,128,.32);position:relative;transition:background .25s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s}
+.switch.on{background:#b8e600}
+.switch.on::after{transform:translateX(20px)}
+.danger{color:var(--red)}
+
+.trow{display:flex;gap:12px;align-items:center;padding:12px 16px;width:100%;text-align:left}
+.trow + .trow{box-shadow:0 -.5px 0 var(--sep)}
+.thumb{width:56px;height:72px;border-radius:10px;overflow:hidden;background:var(--fill);flex:none;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.t-mid{flex:1;min-width:0}
+.t-name{font-size:15px;letter-spacing:-.24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-sub{font-size:13px;color:var(--label2);margin-top:2px;letter-spacing:-.08px}
+.t-right{text-align:right;flex:none}
+.t-price{font-size:17px;font-weight:600}
+.delta{font-size:13px;font-weight:500;margin-top:2px;letter-spacing:-.08px}
+.delta.down{color:var(--green)}
+.delta.up{color:var(--red)}
+.delta.same{color:var(--label2)}
+
+/* Sayfa (sheet) */
+.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;max-height:92dvh;overflow-y:auto;border-radius:34px 34px 0 0;
+  background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  transform:translateY(105%);transition:transform .42s cubic-bezier(.2,.9,.25,1);z-index:41;padding:8px 20px calc(env(safe-area-inset-bottom) + 24px);
+  box-shadow:0 -10px 40px rgba(0,0,0,.15)}
+.sheet.on{transform:none}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto 12px}
+.sh-top{display:flex;justify-content:flex-end;margin-bottom:4px}
+.closeb{width:30px;height:30px;border-radius:50%;background:rgba(118,118,128,.16);display:grid;place-items:center;color:var(--label2)}
+.closeb .ico{width:14px;height:14px;stroke-width:2.6}
+.sh-img{position:relative;aspect-ratio:4/5;border-radius:22px;overflow:hidden;background:var(--fill);position:relative;max-height:52dvh;margin:0 auto}
+.sh-img img{width:100%;height:100%;object-fit:cover}
+.sh-brand{font-size:13px;color:var(--label2);margin-top:16px;font-weight:500;letter-spacing:-.08px}
+.sh-name{font-size:22px;font-weight:600;letter-spacing:.35px;line-height:28px;margin:2px 0 6px}
+.sh-price{font-size:28px;font-weight:700;letter-spacing:.36px}
+.sh-store{font-size:15px;color:var(--label2);margin-top:2px;letter-spacing:-.24px}
+.btn{text-decoration:none;height:50px;border-radius:25px;width:100%;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--primary-bg);color:var(--primary-fg)}
+.btn.secondary{background:var(--glass);box-shadow:var(--glass-shadow)}
+.btn .ico{width:18px;height:18px;stroke-width:2.2}
+.btn:active{transform:scale(.98)}
+.btns{display:grid;gap:10px;margin-top:20px}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn.on-fav{color:#ff375f}
+.btn.on-fav .ico{fill:#ff375f;stroke:#ff375f}
+.btn.on-track{color:var(--tint)}
+.hint{font-size:13px;color:var(--label2);text-align:center;margin-top:10px;letter-spacing:-.08px;line-height:18px}
+
+.chart{margin:18px 0 6px;background:var(--bg2);border-radius:16px;padding:14px 14px 10px}
+.chart svg{width:100%;height:120px;overflow:visible}
+.chart .lbls{display:flex;justify-content:space-between;font-size:12px;color:var(--label2);margin-top:6px;letter-spacing:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.stat{background:var(--bg2);border-radius:14px;padding:10px 12px}
+.stat .a{font-size:12px;color:var(--label2);letter-spacing:0}
+.stat .b{font-size:15px;white-space:nowrap;font-weight:600;margin-top:2px}
+.field{display:flex;align-items:center;background:var(--bg2);border-radius:14px;padding:0 16px;height:50px;margin-top:12px}
+.field input{flex:1;border:0;outline:0;background:none;font-size:17px}
+.field span{color:var(--label2)}
+
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-140%);padding:12px 18px;border-radius:22px;font-size:15px;font-weight:500;z-index:60;transition:transform .4s cubic-bezier(.2,.9,.25,1);max-width:90vw;text-align:center;letter-spacing:-.24px}
+.toast.on{transform:translate(-50%,0)}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;background:var(--bg2);font-size:12px;color:var(--label2);font-weight:500;letter-spacing:0;vertical-align:middle}
+</style>
+</head>
+<body>
+<main>
+  <!-- ARA -->
+  <section class="view on" id="v-ara">
+    <div class="topbar">
+      <h1 class="lt brand"><span>Buldum</span></h1>
+      <button class="iconbtn" id="newBtn" aria-label="Yeni arama"></button>
+    </div>
+    <div id="feed"></div>
+  </section>
+
+  <!-- FAVORILER -->
+  <section class="view" id="v-fav">
+    <div class="topbar"><h1 class="lt">Favoriler</h1></div>
+    <div id="favs"></div>
+  </section>
+
+  <!-- TAKIP -->
+  <section class="view" id="v-takip">
+    <div class="topbar">
+      <h1 class="lt">Takip</h1>
+      <button class="iconbtn" id="refreshBtn" aria-label="Yenile"></button>
+    </div>
+    <div id="tracks"></div>
+  </section>
+
+  <!-- PROFIL -->
+  <section class="view" id="v-profil">
+    <div class="topbar"><h1 class="lt">Profil</h1></div>
+    <div id="profile"></div>
+  </section>
+</main>
+
+<div class="dock">
+  <form class="composer glass" id="composer">
+    <textarea id="q" rows="1" placeholder="Ne arıyorsun?" enterkeyhint="search" autocomplete="off"></textarea>
+    <button class="send" id="sendBtn" type="submit" disabled aria-label="Ara"></button>
+  </form>
+  <nav class="tabbar glass" id="tabbar">
+    <button class="tab on" data-v="ara"><span class="i" data-i="search"></span>Ara</button>
+    <button class="tab" data-v="fav"><span class="i" data-i="heart"></span>Favoriler</button>
+    <button class="tab" data-v="takip"><span class="i" data-i="bell"></span>Takip</button>
+    <button class="tab" data-v="profil"><span class="i" data-i="person"></span>Profil</button>
+  </nav>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="1" seed="3" result="n"/>
+  <feGaussianBlur in="n" stdDeviation="2" result="bn"/>
+  <feDisplacementMap in="SourceGraphic" in2="bn" scale="38" xChannelSelector="R" yChannelSelector="B"/>
+</filter></svg>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast glass" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const API = (window.BULDUM_API || '').replace(/\/$/, '');
+const PREVIEW = !API;
+
+/* ---------- Ikonlar ---------- */
+const I = {
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/>',
+  heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/>',
+  bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  person:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  compose:'<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/>',
+  ext:'<path d="M7 17 17 7M9 7h8v8"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
+  similar:'<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/><path d="M13.5 7h4a3 3 0 0 1 3 3v0M10.5 17h-4a3 3 0 0 1-3-3v0"/>',
+  bag:'<path d="M5 8h14l-1 12H6Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+};
+const ico = (n, cls='') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(el => el.outerHTML = ico(el.dataset.i));
+document.getElementById('sendBtn').innerHTML = ico('up');
+document.getElementById('newBtn').innerHTML = ico('compose');
+document.getElementById('refreshBtn').innerHTML = ico('refresh');
+
+/* ---------- Depolama ---------- */
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem('buldum.'+k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem('buldum.'+k, JSON.stringify(v)); } catch {} },
+};
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2,12));
+const S = {
+  feed: LS.get('feed', []).filter(t => !t.loading),
+  favs: LS.get('favs', []),
+  tracks: LS.get('tracks', []),
+  profile: LS.get('profile', { gender:'erkek', top:'', bottom:'', shoe:'', styles:[], budget:'' }),
+  device: LS.get('device', null) || uid(),
+  push: LS.get('push', false),
+};
+LS.set('device', S.device);
+const save = () => { LS.set('feed', S.feed.slice(0, 12)); LS.set('favs', S.favs); LS.set('tracks', S.tracks); LS.set('profile', S.profile); LS.set('push', S.push); };
+
+/* ---------- Yardimcilar ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tl = (p) => p == null ? 'Fiyat mağazada' : new Intl.NumberFormat('tr-TR',{minimumFractionDigits: p % 1 ? 2 : 0, maximumFractionDigits:2}).format(p) + ' TL';
+const keyOf = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\d?\./,'') + x.pathname).replace(/\/$/,'').toLowerCase(); } catch { return u; } };
+const isFav = (p) => S.favs.some(f => keyOf(f.url) === keyOf(p.url));
+const isTracked = (p) => S.tracks.some(t => t.id === keyOf(p.url));
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+async function api(path, opts = {}){
+  const r = await fetch(API + path, { ...opts, headers: { 'Content-Type':'application/json' } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Bağlantı sorunu');
+  return d;
+}
+
+/* ---------- Gorsel yer tutucu ---------- */
+function noImg(p){
+  return `<div class="noimg"><span>${esc(p.brand || p.store || '')}</span></div>`;
+}
+function imgHtml(p){
+  if (p.art) return p.art;
+  return noImg(p) + (p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
+}
+
+/* ---------- Sekmeler ---------- */
+let current = 'ara';
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
+function go(v){
+  current = v;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-'+v));
+  $('#composer').style.display = v === 'ara' ? '' : 'none';
+  if (v === 'fav') renderFavs();
+  if (v === 'takip') { renderTracks(); syncTracks(); }
+  if (v === 'profil') renderProfile();
+  window.scrollTo({ top: 0 });
+}
+
+/* ---------- Arama ---------- */
+const EXAMPLES = [
+  'Siyah bol kargo lazım, 1500\'ü geçmesin',
+  'Kışlık mont, ciddi dursun',
+  'Beyaz sneaker, Nike ya da adidas',
+  'Düğün için lacivert takım',
+  'Oversize gri kapüşonlu, sade',
+];
+const REFINE = ['Daha ucuzu', 'Başka renk', 'Daha sade', 'Başka marka', 'Daha sokak stili'];
+
+function renderFeed(){
+  const f = $('#feed');
+  if (!S.feed.length){
+    f.innerHTML = `<div class="empty">
+      <h2>Ne lazım?<br><em>Yaz yeter.</em></h2>
+      <p>Nasıl konuşuyorsan öyle yaz. Mağazaları gezip direkt ürün linkini getiririm. Beğenmezsen altına "bunun şöylesi" yaz, devam ederiz.</p>
+      <div class="exh">Mesela</div><div class="examples">${EXAMPLES.map(e => `<button class="glass" data-ex="${esc(e)}"><span>${esc(e)}</span>${ico('chev')}</button>`).join('')}</div>
+    </div>`;
+    f.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => runSearch(b.dataset.ex));
+    return;
+  }
+  f.innerHTML = S.feed.map((t, i) => turnHtml(t, i === 0)).join('');
+  bindCards(f);
+  f.querySelectorAll('[data-refine]').forEach(b => b.onclick = () => runSearch(b.dataset.refine));
+  f.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => { const t = S.feed.shift(); runSearch(t.query); });
+}
+
+function turnHtml(t, latest){
+  const head = (t.title && t.title !== t.query ? `<div class="turn-q">${esc(t.query)}</div>` : '') + `<h2 class="turn-t">${esc(t.title || t.query)}</h2>`;
+  if (t.loading){
+    return `<div class="turn">${head}<div class="turn-m">Mağazalar taranıyor</div>
+      <div class="grid">${Array.from({length:4}).map(() => `<div class="card sk"><div class="ph"></div><div class="l s"></div><div class="l"></div></div>`).join('')}</div></div>`;
+  }
+  if (t.error){
+    return `<div class="turn">${head}<div class="note"><b>Şu an olmadı.</b><br>${esc(t.error)}<button class="btn secondary" data-retry>Tekrar dene</button></div></div>`;
+  }
+  if (!t.products.length){
+    return `<div class="turn">${head}<div class="note"><b>Satışta uygun ürün çıkmadı.</b><br>Bütçeyi biraz aç ya da isteği başka kelimelerle yaz.</div></div>`;
+  }
+  const stores = [...new Set(t.products.map(p => p.store))];
+  const meta = `${t.products.length} ürün · ${stores.slice(0,3).join(', ')}${stores.length > 3 ? ' ve diğerleri' : ''}`;
+  return `<div class="turn">${head}<div class="turn-m">${esc(meta)}</div>
+    <div class="grid">${t.products.map((p, j) => cardHtml(p, j)).join('')}</div>
+    ${latest ? `<div class="chips">${REFINE.map(r => `<button class="chip glass" data-refine="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+function cardHtml(p, j){
+  return `<button class="card" style="animation-delay:${Math.min(j,8)*45}ms" data-p='${esc(JSON.stringify(p))}'>
+    <div class="ph">${imgHtml(p)}<span class="fav glass ${isFav(p)?'on':''}" data-fav>${ico('heart')}</span></div>
+    <div class="c-brand">${esc(p.brand)}</div>
+    <div class="c-name">${esc(p.name)}</div>
+    <div class="c-price">${esc(tl(p.price))}</div>
+    <div class="c-store">${esc(p.store)}</div>
+  </button>`;
+}
+
+function bindCards(root){
+  root.querySelectorAll('.card[data-p]').forEach(c => {
+    const p = JSON.parse(c.dataset.p);
+    c.onclick = (e) => {
+      const f = e.target.closest('[data-fav]');
+      if (f){ e.stopPropagation(); toggleFav(p); f.classList.toggle('on', isFav(p)); f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); return; }
+      openProduct(p);
+    };
+  });
+}
+
+async function runSearch(query){
+  query = String(query || '').trim();
+  if (!query) return;
+  if (current !== 'ara') go('ara');
+  const prev = S.feed.filter(t => !t.error).slice(0, 4).reverse();
+  const turn = { id: uid(), query, title: null, loading: true, products: [] };
+  S.feed.unshift(turn);
+  renderFeed(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  try {
+    let res;
+    if (PREVIEW) res = await previewSearch(query, prev.length);
+    else res = await api('/search', { method:'POST', body: JSON.stringify({
+      query, profile: S.profile,
+      history: prev.map(t => ({ query: t.query, shown: t.products.map(p => `${p.brand} ${p.name} ${p.price ? Math.round(p.price)+' TL' : ''}`) })),
+      exclude: prev.flatMap(t => t.products.map(p => p.url)),
+    }) });
+    Object.assign(turn, { loading:false, title: res.title, products: res.products || [] });
+  } catch (e) {
+    Object.assign(turn, { loading:false, error: e.message || 'Bağlantı sorunu' });
+  }
+  save(); renderFeed();
+}
+
+/* ---------- Yazma alani ---------- */
+const q = $('#q'), send = $('#sendBtn');
+q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 110) + 'px'; send.disabled = !q.value.trim(); });
+q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('#composer').requestSubmit(); } });
+q.addEventListener('focus', () => document.body.classList.add('typing'));
+q.addEventListener('blur', () => setTimeout(() => document.body.classList.remove('typing'), 120));
+$('#composer').addEventListener('submit', (e) => { e.preventDefault(); const v = q.value; q.value = ''; q.style.height = 'auto'; send.disabled = true; q.blur(); runSearch(v); });
+$('#newBtn').onclick = () => { if (!S.feed.length) return; S.feed = []; save(); renderFeed(); q.focus(); };
+
+/* ---------- Urun sayfasi ---------- */
+const sheet = $('#sheet'), scrim = $('#scrim');
+function openSheet(html){ sheet.innerHTML = `<div class="grab"></div>` + html; sheet.scrollTop = 0; requestAnimationFrame(() => { scrim.classList.add('on'); sheet.classList.add('on'); }); }
+function closeSheet(){ scrim.classList.remove('on'); sheet.classList.remove('on'); }
+scrim.onclick = closeSheet;
+let sy = null;
+sheet.addEventListener('touchstart', e => { sy = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive:true });
+sheet.addEventListener('touchmove', e => { if (sy == null) return; const d = e.touches[0].clientY - sy; if (d > 0){ sheet.style.transition = 'none'; sheet.style.transform = `translateY(${d}px)`; } }, { passive:true });
+sheet.addEventListener('touchend', e => { if (sy == null) return; const d = e.changedTouches[0].clientY - sy; sheet.style.transition = ''; sheet.style.transform = ''; if (d > 110) closeSheet(); sy = null; });
+
+function openProduct(p){
+  const fav = isFav(p), tr = isTracked(p);
+  const canTrack = p.trackable !== false;
+  openSheet(`
+    <div class="sh-top"><button class="closeb" data-close>${ico('x')}</button></div>
+    <div class="sh-img">${imgHtml(p)}</div>
+    <div class="sh-brand">${esc(p.brand)}</div>
+    <div class="sh-name">${esc(p.name)}</div>
+    <div class="sh-price">${esc(tl(p.price))}</div>
+    <div class="sh-store">${esc(p.store)}</div>
+    <div class="btns">
+      <a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${ico('bag')}Mağazada Aç</a>
+      <div class="btn2">
+        <button class="btn secondary ${fav?'on-fav':''}" data-act="fav">${ico('heart')}${fav?'Favoride':'Favori'}</button>
+        ${canTrack ? `<button class="btn secondary ${tr?'on-track':''}" data-act="track">${ico('bell')}${tr?'Takipte':'Fiyatı Takip Et'}</button>`
+                   : `<button class="btn secondary" disabled style="opacity:.45">${ico('bell')}Takip yok</button>`}
+      </div>
+      <button class="btn secondary" data-act="similar">${ico('similar')}Bunun benzerini bul</button>
+    </div>
+    ${canTrack ? '' : `<div class="hint">Bu mağaza fiyatı otomatik okumaya izin vermiyor, takip edilemiyor.</div>`}
+  `);
+  sheet.querySelector('[data-close]').onclick = closeSheet;
+  sheet.querySelector('[data-act=fav]').onclick = (e) => { toggleFav(p); renderFeed(); openProductKeep(p); };
+  const t = sheet.querySelector('[data-act=track]');
+  if (t) t.onclick = async () => {
+    if (isTracked(p)) { closeSheet(); go('takip'); return; }
+    t.disabled = true; t.lastChild.textContent = 'Ekleniyor';
+    try { await addTrack(p); toast('Takibe alındı'); openProductKeep(p); }
+    catch (e) { toast(e.message); t.disabled = false; t.lastChild.textContent = 'Fiyatı Takip Et'; }
+  };
+  sheet.querySelector('[data-act=similar]').onclick = () => { closeSheet(); runSearch(`Şuna benzer başka seçenekler: ${p.brand} ${p.name}`); };
+}
+function openProductKeep(p){ const st = sheet.scrollTop; openProduct(p); sheet.scrollTop = st; }
+
+function toggleFav(p){
+  if (isFav(p)) S.favs = S.favs.filter(f => keyOf(f.url) !== keyOf(p.url));
+  else S.favs.unshift({ ...p, savedAt: Date.now() });
+  save();
+}
+
+/* ---------- Favoriler ---------- */
+function renderFavs(){
+  const el = $('#favs');
+  if (!S.favs.length){ el.innerHTML = `<div class="note"><b>Henüz favori yok.</b><br>Beğendiğin ürünün köşesindeki kalbe dokun, burada birikir.</div>`; return; }
+  el.innerHTML = `<div class="sub">${S.favs.length} ürün</div><div class="grid">${S.favs.map((p, j) => cardHtml(p, j)).join('')}</div>`;
+  bindCards(el);
+  el.querySelectorAll('[data-fav]').forEach(f => f.addEventListener('click', () => setTimeout(renderFavs, 260)));
+}
+
+/* ---------- Takip ---------- */
+async function addTrack(p){
+  if (PREVIEW){
+    const now = Date.now(), base = p.price || 999;
+    const hist = [0,1,2,3,4,5,6].map(i => ({ t: now - (6-i)*86400000, p: Math.round(base * (1 + [0.12,0.12,0.08,0.1,0.05,0.05,0][i])) }));
+    S.tracks.unshift({ id: keyOf(p.url), url: p.url, brand: p.brand, name: p.name, store: p.store, image: p.image, art: p.art, price: base, first: hist[0].p, lowest: base, history: hist, target: null, checked: now });
+    save(); return;
+  }
+  const d = await api('/track', { method:'POST', body: JSON.stringify({ device: S.device, product: p }) });
+  S.tracks = d.items; save();
+}
+async function syncTracks(force){
+  if (PREVIEW) return;
+  try {
+    const d = force ? await api('/refresh', { method:'POST', body: JSON.stringify({ device: S.device }) })
+                    : await api('/tracked?device=' + encodeURIComponent(S.device));
+    S.tracks = d.items; save(); if (current === 'takip') renderTracks();
+  } catch {}
+}
+$('#refreshBtn').onclick = async () => { const b = $('#refreshBtn'); b.style.opacity = .4; await syncTracks(true); b.style.opacity = ''; if (PREVIEW) toast('Önizlemede fiyatlar yenilenmez'); };
+
+function deltaHtml(t){
+  const d = t.first ? (t.price - t.first) / t.first * 100 : 0;
+  if (Math.abs(d) < 0.5) return `<div class="delta same">Değişmedi</div>`;
+  return `<div class="delta ${d < 0 ? 'down' : 'up'}">${d < 0 ? '−' : '+'}%${Math.abs(d).toFixed(0)}</div>`;
+}
+
+function renderTracks(){
+  const el = $('#tracks');
+  const pushNote = notifNote();
+  if (!S.tracks.length){
+    el.innerHTML = pushNote + `<div class="note"><b>Takip ettiğin ürün yok.</b><br>Bir ürünü açıp "Fiyatı Takip Et"e dokun. Fiyat düşünce ya da koyduğun hedefe inince bildirim gelir.</div>`;
+    bindPushNote(); return;
+  }
+  el.innerHTML = pushNote + `<div class="group">${S.tracks.map(t => `
+    <button class="trow" data-id="${esc(t.id)}">
+      <div class="thumb">${imgHtml(t)}</div>
+      <div class="t-mid">
+        <div class="t-name">${esc(t.brand)} ${esc(t.name)}</div>
+        <div class="t-sub">${esc(t.store)}${t.target ? ' · Hedef ' + esc(tl(t.target)) : ''}${t.gone ? ' · Satıştan kalktı' : t.outOfStock ? ' · Tükendi' : ''}</div>
+      </div>
+      <div class="t-right"><div class="t-price">${esc(tl(t.price))}</div>${deltaHtml(t)}</div>
+    </button>`).join('')}</div>
+    <div class="gf">Fiyatlar günde dört kez kontrol edilir.</div>`;
+  el.querySelectorAll('.trow').forEach(r => r.onclick = () => openTrack(S.tracks.find(t => t.id === r.dataset.id)));
+  bindPushNote();
+}
+
+function chartSvg(h){
+  if (!h || h.length < 2) return `<div style="height:120px;display:grid;place-items:center;color:var(--label2);font-size:13px">Grafik için birkaç kontrol lazım</div>`;
+  const W = 300, H = 120, ps = h.map(x => x.p), min = Math.min(...ps), max = Math.max(...ps), rng = max - min || 1;
+  const pts = h.map((x, i) => [i / (h.length - 1) * W, H - 10 - (x.p - min) / rng * (H - 20)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--tint)" stop-opacity=".22"/><stop offset="1" stop-color="var(--tint)" stop-opacity="0"/></linearGradient></defs>
+    <path d="${line} L${W} ${H} L0 ${H}Z" fill="url(#g)"/>
+    <path d="${line}" fill="none" stroke="var(--tint)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--tint)"/>
+  </svg>`;
+}
+const dfmt = (t) => new Date(t).toLocaleDateString('tr-TR', { day:'numeric', month:'short' });
+
+function openTrack(t){
+  if (!t) return;
+  const h = t.history || [];
+  const cheap = t.price <= t.lowest * 1.01;
+  openSheet(`
+    <div class="sh-top"><button class="closeb" data-close>${ico('x')}</button></div>
+    <div style="display:flex;gap:14px;align-items:center">
+      <div class="thumb" style="width:72px;height:92px;border-radius:14px">${imgHtml(t)}</div>
+      <div style="min-width:0">
+        <div class="sh-brand" style="margin-top:0">${esc(t.brand)}${t.store && t.store !== t.brand ? ' · ' + esc(t.store) : ''}</div>
+        <div class="sh-name" style="font-size:17px;line-height:22px;letter-spacing:-.41px">${esc(t.name)}</div>
+        <div class="sh-price" style="font-size:24px">${esc(tl(t.price))} ${cheap ? '<span class="badge" style="color:var(--green)">En düşük seviyede</span>' : ''}</div>
+      </div>
+    </div>
+    <div class="chart">${chartSvg(h)}<div class="lbls"><span>${h.length ? dfmt(h[0].t) : ''}</span><span>Bugün</span></div></div>
+    <div class="stats">
+      <div class="stat"><div class="a">İlk fiyat</div><div class="b">${esc(tl(t.first))}</div></div>
+      <div class="stat"><div class="a">En düşük</div><div class="b">${esc(tl(t.lowest))}</div></div>
+      <div class="stat"><div class="a">Şimdi</div><div class="b">${esc(tl(t.price))}</div></div>
+    </div>
+    <label class="field"><input id="target" type="text" inputmode="decimal" placeholder="Hedef fiyat (isteğe bağlı)" value="${t.target ? esc(String(t.target)) : ''}"><span>TL</span></label>
+    <div class="hint" style="text-align:left;margin-left:4px">Fiyat buna inince ayrıca bildirim gelir.</div>
+    <div class="btns">
+      <a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">${ico('bag')}Mağazada Aç</a>
+      <button class="btn secondary danger" data-act="rm">Takibi Bırak</button>
+    </div>`);
+  sheet.querySelector('[data-close]').onclick = closeSheet;
+  const inp = sheet.querySelector('#target');
+  inp.onchange = async () => {
+    const v = parseFloat(inp.value.replace(/\./g,'').replace(',','.')) || null;
+    t.target = v; save(); renderTracks();
+    if (!PREVIEW) try { await api('/track/target', { method:'POST', body: JSON.stringify({ device:S.device, id:t.id, target:v }) }); } catch (e) { toast(e.message); }
+    toast(v ? 'Hedef kaydedildi' : 'Hedef kaldırıldı');
+  };
+  sheet.querySelector('[data-act=rm]').onclick = async () => {
+    S.tracks = S.tracks.filter(x => x.id !== t.id); save(); renderTracks(); closeSheet();
+    if (!PREVIEW) try { await api('/track', { method:'DELETE', body: JSON.stringify({ device:S.device, id:t.id }) }); } catch {}
+  };
+}
+
+/* ---------- Bildirim ---------- */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+function notifNote(){
+  if (S.push && 'Notification' in window && Notification.permission === 'granted') return '';
+  if (isIOS && !standalone) return `<div class="note" style="margin-bottom:24px"><b>Bildirimler için ana ekrana ekle.</b><br>Safari'de Paylaş düğmesine dokun, "Ana Ekrana Ekle"yi seç. Buldum'u oradan açınca fiyat bildirimleri çalışır.</div>`;
+  if (!('PushManager' in window)) return '';
+  return `<div class="note" style="margin-bottom:24px"><b>Fiyat düşünce haber vereyim mi?</b><br>Bildirimleri açarsan uygulama kapalıyken de haber gelir.<button class="btn primary" data-push>Bildirimleri Aç</button></div>`;
+}
+function bindPushNote(){ const b = document.querySelector('[data-push]'); if (b) b.onclick = enablePush; }
+async function enablePush(){
+  try {
+    if (PREVIEW) { toast('Önizlemede bildirim açılmaz'); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Bildirim izni verilmedi'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(window.BULDUM_VAPID.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api('/subscribe', { method:'POST', body: JSON.stringify({ device: S.device, subscription: sub.toJSON() }) });
+    S.push = true; save(); toast('Bildirimler açık');
+    if (current === 'takip') renderTracks(); if (current === 'profil') renderProfile();
+  } catch (e) { toast('Bildirim açılamadı'); }
+}
+
+/* ---------- Profil ---------- */
+const STYLES = ['Sokak', 'Sade', 'Spor', 'Klasik', 'Oversize', 'Vintage', 'Smart casual'];
+function opts(list, v){ return `<option value="">Seç</option>` + list.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${x}</option>`).join(''); }
+function renderProfile(){
+  const P = S.profile;
+  const pushOn = S.push && 'Notification' in window && Notification.permission === 'granted';
+  $('#profile').innerHTML = `
+    <div class="gh">Kim için</div>
+    <div class="group"><div class="seg">${['erkek','kadın','farketmez'].map(g => `<button data-g="${g}" class="${P.gender===g?'on':''}">${g[0].toUpperCase()+g.slice(1)}</button>`).join('')}</div></div>
+    <div class="gh">Bedenler</div>
+    <div class="group">
+      <label class="row"><span class="k">Üst</span><select data-k="top">${opts(['XS','S','M','L','XL','XXL','3XL'], P.top)}</select></label>
+      <label class="row"><span class="k">Alt</span><select data-k="bottom">${opts(['XS','S','M','L','XL','XXL','28','29','30','31','32','33','34','36','38'], P.bottom)}</select></label>
+      <label class="row"><span class="k">Ayakkabı</span><select data-k="shoe">${opts([36,37,38,39,40,41,42,43,44,45,46], P.shoe)}</select></label>
+    </div>
+    <div class="gf">Aramalarda bu bedenlerin stokta olduğu ürünler öne çıkar.</div>
+    <div class="gh">Tarzın</div>
+    <div class="group"><div class="tags">${STYLES.map(s => `<button class="tag ${P.styles.includes(s)?'on':''}" data-s="${s}">${s}</button>`).join('')}</div></div>
+    <div class="gh">Bütçe</div>
+    <div class="group"><label class="row"><span class="k">Üst sınır</span><input data-k="budget" inputmode="numeric" placeholder="Yok" value="${esc(P.budget)}"><span class="v">TL</span></label></div>
+    <div class="gf">Aramada ayrıca fiyat yazarsan o geçerli olur.</div>
+    <div class="gh">Bildirimler</div>
+    <div class="group"><button class="row" data-pushrow><span class="k">Fiyat düşüş bildirimi</span><span class="switch ${pushOn?'on':''}"></span></button></div>
+    <div class="group">
+      <button class="row danger" data-clear="feed">Arama geçmişini temizle</button>
+      <button class="row danger" data-clear="favs">Favorileri temizle</button>
+    </div>
+    <div class="gf" style="text-align:center;margin-top:-14px">Buldum${PREVIEW ? ' · Önizleme' : ''}</div>`;
+  const el = $('#profile');
+  el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { P.gender = b.dataset.g; save(); renderProfile(); });
+  el.querySelectorAll('select[data-k], input[data-k]').forEach(i => i.onchange = () => { P[i.dataset.k] = i.value.trim(); save(); });
+  el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; P.styles = P.styles.includes(s) ? P.styles.filter(x => x !== s) : [...P.styles, s]; save(); b.classList.toggle('on'); });
+  el.querySelector('[data-pushrow]').onclick = () => { if (pushOn) toast('Kapatmak için iPhone Ayarlar > Bildirimler > Buldum'); else if (isIOS && !standalone) toast('Önce ana ekrana ekle, oradan aç'); else enablePush(); };
+  el.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { S[b.dataset.clear] = []; save(); toast('Temizlendi'); renderFeed(); });
+}
+
+/* ---------- Onizleme verisi (sunucu bagli degilken) ---------- */
+const ART = {
+  pants:'<path d="M38 18h44l6 92H68L60 52l-8 58H32Z" /><path d="M38 18h44v10H38Z" opacity=".5"/><rect x="30" y="58" width="12" height="16" rx="2" opacity=".5"/><rect x="78" y="58" width="12" height="16" rx="2" opacity=".5"/>',
+  jacket:'<path d="M44 16l16 8 16-8 22 12 6 46-14 4-4-26v62H34V52l-4 26-14-4 6-46Z"/><path d="M60 24v84" stroke="var(--fill)" stroke-width="2"/>',
+  shoe:'<path d="M14 78c0-14 4-30 10-32 8-2 18 10 30 12 14 2 30 4 40 10s12 14 12 18v6H14Z"/><path d="M14 86h92v6H14Z" opacity=".5"/>',
+  hoodie:'<path d="M46 14c4-6 24-6 28 0l26 14 6 48-14 4-4-26v60H34V54l-4 26-14-4 6-48Z"/><path d="M46 14c0 14 28 14 28 0" fill="none" stroke="var(--fill)" stroke-width="3"/><rect x="44" y="72" width="32" height="14" rx="4" opacity=".45"/>',
+};
+const TINTS = ['#dcd7cf','#cfd6dc','#d8d2dc','#d2dbd1','#e0d5cc','#d0d0d4'];
+function art(kind, i){ return `<div class="noimg" style="background:${TINTS[i % TINTS.length]}"><svg viewBox="0 0 120 120" style="width:58%;fill:rgba(0,0,0,.72)">${ART[kind]}</svg></div>`; }
+const sr = (store, q) => ({
+  'Trendyol':'https://www.trendyol.com/sr?q=', 'Bershka':'https://www.bershka.com/tr/q/', 'Pull&Bear':'https://www.pullandbear.com/tr/q/',
+  'Koton':'https://www.koton.com/arama?q=', 'DeFacto':'https://www.defacto.com.tr/arama?q=', 'LC Waikiki':'https://www.lcw.com/arama?q=',
+  'Hepsiburada':'https://www.hepsiburada.com/ara?q=', 'Boyner':'https://www.boyner.com.tr/arama?q=',
+}[store] || 'https://www.trendyol.com/sr?q=') + encodeURIComponent(q);
+const SAMPLE = [
+  { kind:'pants', title:'Siyah bol kargo pantolon', items:[
+    ['Bershka','Baggy kargo pantolon, siyah',1299.95,'Bershka'], ['Pull&Bear','Paraşüt kargo pantolon',1399,'Pull&Bear'],
+    ['Koton','Geniş paça kargo pantolon',999.99,'Koton'], ['DeFacto','Relax fit kargo pantolon',749.99,'DeFacto'],
+    ['LC Waikiki','Bol kesim kargo pantolon',599.99,'LC Waikiki'], ['Jack & Jones','Baggy kargo pantolon',1449.95,'Trendyol'] ]},
+  { kind:'jacket', title:'Daha uygun fiyatlı seçenekler', items:[
+    ['DeFacto','Oversize kargo pantolon',549.99,'DeFacto'], ['LC Waikiki','Paraşüt pantolon, siyah',479.99,'LC Waikiki'],
+    ['Koton','Bağcıklı paça kargo',699.99,'Koton'], ['Trendyol Man','Bol kesim kargo pantolon',429.99,'Trendyol'] ]},
+];
+async function previewSearch(query, step){
+  await new Promise(r => setTimeout(r, 1300));
+  const kind = /ayakkab|sneaker|bot/i.test(query) ? 'shoe' : /mont|ceket|kaban/i.test(query) ? 'jacket' : /kap[uü]ş|sweat|hoodie/i.test(query) ? 'hoodie' : 'pants';
+  const s = SAMPLE[Math.min(step, 1)];
+  return { title: step ? s.title : (kind === 'pants' ? s.title : query), products: s.items.map((x, i) => ({
+    brand:x[0], name:x[1], price:x[2], store:x[3], url: sr(x[3], x[0] + ' ' + x[1]), image:null, art: art(kind, i + step), trackable:true })) };
+}
+
+/* ---------- Baslat ---------- */
+renderFeed();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
