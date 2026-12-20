@@ -77,6 +77,16 @@ export default {
 
 // ---------------- Arama ----------------
 
+const KNOWN_BRANDS = ['nike', 'adidas', 'puma', 'new balance', 'converse', 'vans', 'skechers', 'reebok', 'under armour', 'jordan', 'asics', 'fila', 'kappa', 'umbro', 'hummel', 'lescon', 'kinetix', 'slazenger', 'lumberjack', 'champion', 'salomon', 'merrell', 'hoka', 'crocs', 'dr. martens', 'ugg', 'timberland', 'the north face', 'columbia', 'jack wolfskin', 'levi\'s', 'levis', 'lee', 'wrangler', 'mustang', 'diesel', 'guess', 'gant', 'lacoste', 'tommy hilfiger', 'tommy jeans', 'calvin klein', 'hugo', 'boss', 'armani exchange', 'emporio armani', 'michael kors', 'superdry', 'nautica', 'u.s. polo assn.', 'us polo assn', 'u.s. polo', 'fred perry', 'pierre cardin', 'cacharel', 'mavi', 'colin\'s', 'colins', 'ltb', 'lc waikiki', 'lcw', 'koton', 'defacto', 'mudo', 'network', 'ipekyol', 'twist', 'machka', 'vakko', 'beymen', 'altınyıldız classics', 'altinyildiz classics', 'kiğılı', 'kigili', 'ramsey', 'damat', 'tween', 'avva', 'sarar', 'süvari', 'kip', 'cross', 'dockers', 'jack & jones', 'jack&jones', 'only & sons', 'selected', 'vero moda', 'only', 'mango', 'zara', 'bershka', 'pull&bear', 'pull & bear', 'stradivarius', 'massimo dutti', 'oysho', 'h&m', 'penti', 'suwen', 'hotiç', 'derimod', 'greyder', 'marcomen', 'polaris', 'flo', 'in street', 'trendyol man', 'trendyolmilla', 'trendyol collection', 'grimelange', 'jump', 'quechua', 'decathlon', 'benetton', 'united colors of benetton', 'marks & spencer', 'tom tailor', 's.oliver', 'replay', 'antony morato', 'napapijri', 'helly hansen', 'karl lagerfeld', 'dkny', 'desigual', 'lufian', 'sportive', 'xint', 'ottomoda', 'ellesse', 'sketchers'];
+
+const MASS_BRANDS = ['LC Waikiki', 'Koton', 'DeFacto', 'Mavi', 'Bershka', 'Pull & Bear', 'Jack & Jones', 'Colin\'s', 'Network', 'Mudo'];
+
+const normBrand = (b) => trLower(b).replace(/\s+/g, ' ').trim();
+const isKnownBrand = (b) => {
+  const n = normBrand(b);
+  return !!n && KNOWN_BRANDS.some((k) => n === k || n.startsWith(k + ' '));
+};
+
 async function search(body, env) {
   const query = String(body.query || '').trim().slice(0, 400);
   if (!query) throw new Error('Boş istek');
@@ -84,24 +94,51 @@ async function search(body, env) {
   const profile = body.profile || {};
   const exclude = new Set((body.exclude || []).map(normUrl));
   const plan = await understand(query, history, profile, env);
-  const lists = await Promise.all(plan.qs.map((q) => trendyolSearch(q, plan, profile, exclude)));
+
+  // Devam istekleri: onceki aramanin ustune kurulur.
+  const last = history[history.length - 1];
+  const t = trLower(query);
+  const excludeBrands = new Set();
+  if (last) {
+    const prices = (last.prices || []).map(num).filter(Boolean).sort((a, b) => a - b);
+    if (/ucuz/.test(t) && prices.length) {
+      const mid = prices[Math.floor(prices.length / 2)];
+      const cap = Math.floor(mid * 0.85);
+      plan.max = plan.max ? Math.min(plan.max, cap) : cap;
+    }
+    if (/pahal|kaliteli|daha iyi|premium/.test(t) && prices.length) plan.min = Math.max(plan.min || 0, Math.floor(prices[Math.floor(prices.length / 2)]));
+    if (/başka marka|baska marka|farklı marka|farkli marka|başka markalar/.test(t)) (last.brands || []).forEach((b) => excludeBrands.add(normBrand(b)));
+    if (!plan.qs.length && last.searched) plan.qs = [last.searched];
+  }
+
   const seen = new Set();
   const products = [];
-  for (let i = 0; products.length < 12 && lists.some((l) => l.length > i); i++) {
-    for (const l of lists) {
-      const p = l[i];
-      if (p && !seen.has(p.url)) { seen.add(p.url); products.push(p); }
+  const merge = (lists) => {
+    for (let i = 0; products.length < 12 && lists.some((l) => l.length > i); i++) {
+      for (const l of lists) {
+        const p = l[i];
+        if (p && !seen.has(p.url)) { seen.add(p.url); products.push(p); }
+      }
     }
+  };
+  merge(await Promise.all(plan.qs.map((q) => trendyolSearch(q, plan, profile, exclude, excludeBrands))));
+  if (products.length < 8 && plan.auto) {
+    const base = plan.qs[plan.qs.length - 1];
+    const used = new Set(plan.qs.map((q) => normBrand(q)));
+    const extra = MASS_BRANDS.filter((b) => !excludeBrands.has(normBrand(b)) && ![...used].some((u) => u.startsWith(normBrand(b)))).slice(0, 4);
+    merge(await Promise.all(extra.map((b) => trendyolSearch(`${b} ${base}`, plan, profile, exclude, excludeBrands))));
   }
-  return { title: plan.title || query, q: plan.qs[0], min: plan.min ?? null, max: plan.max ?? null, products: products.slice(0, 12) };
+  return { title: plan.title || query, q: plan.qs[plan.qs.length - 1], min: plan.min ?? null, max: plan.max ?? null, products: products.slice(0, 12) };
 }
 
 // Kullanicinin sokak agziyla yazdigini Trendyol aramalarina ve fiyat araligina cevirir (Cloudflare Workers AI).
 async function understand(query, history, profile, env) {
-  const fallback = { qs: [query.replace(/\d[\d.]*\s*(tl|lira)?/gi, '').replace(/\s+/g, ' ').trim() || query], title: query, ...priceFrom(query) };
+  const last = history[history.length - 1];
+  const cleaned = query.replace(/\d[\d.]*\s*(tl|lira)?/gi, '').replace(/\s+/g, ' ').trim();
+  const fallback = { auto: true, qs: [/^(bunun|daha|başka|baska|farklı)\b/i.test(cleaned) && last?.searched ? last.searched : cleaned || query], title: query, ...priceFrom(query) };
   if (!env.AI) return fallback;
-  const hist = history.map((h, i) => `${i + 1}. ${h.query}${h.searched ? ' -> aranan: ' + h.searched : ''}`).join('\n');
-  const sys = 'Turkce kiyafet alisveris asistanisin. Kullanicinin istegini Trendyol arama kutusuna yazilacak aramalara cevir. Sadece JSON dondur: {"qs":["arama 1","arama 2"],"title":"2-5 kelimelik duzgun Turkce baslik","min":null,"max":null}. Kurallar: her arama 2-4 kelime olsun ve su sirayla yazilsin: renk, marka, kesim, urun turu (ornek: "siyah baggy kargo pantolon", "beyaz nike sneaker", "lacivert takim elbise"). "ciddi", "guzel", "sik", "kaliteli" gibi Trendyol aramasinda ise yaramayan sifatlari yazma; bunlari uygun kesim ya da modele cevir (ciddi mont -> "kaban" veya "yun kaban"). Birden fazla marka istenirse her marka icin ayri arama yaz. En fazla 3 arama. Fiyat yazma; "1500u gecmesin", "1500 alti" gibi ifadeleri max yap. "daha ucuzu", "baska renk", "bunun ...si" gibi istekler onceki aramanin devamidir: onceki aramayi degistir; "daha ucuzu" icin max degerini onceki fiyatlarin altina indir.';
+  const hist = history.map((h, i) => `${i + 1}. istek: ${h.query}${h.searched ? ' | aranan: ' + h.searched : ''}${h.max ? ' | ust fiyat: ' + h.max : ''}${h.brands?.length ? ' | gosterilen markalar: ' + h.brands.slice(0, 6).join(', ') : ''}`).join('\n');
+  const sys = 'Turkce kiyafet alisveris asistanisin. Kullanicinin istegini Trendyol arama kutusuna yazilacak aramalara cevir. Sadece JSON dondur: {"qs":["arama 1","arama 2"],"brands":["marka"],"title":"2-5 kelimelik duzgun Turkce baslik","min":null,"max":null}. brands: kullanici marka soylemediyse bu urun ve butce icin Turkiyede bilinen 4 marka sec (ornek: LC Waikiki, Koton, DeFacto, Mavi, Colin\'s, Jack & Jones, Bershka, Pull & Bear, Nike, adidas, Puma, Skechers, Kiğılı, Altınyıldız Classics, Avva); kullanici marka soylediyse brands bos olsun. "baska marka" istenirse onceki adimda gosterilen markalari secme. Kurallar: her arama 2-4 kelime olsun ve su sirayla yazilsin: renk, marka, kesim, urun turu (ornek: "siyah baggy kargo pantolon", "beyaz nike sneaker", "lacivert takim elbise"). "ciddi", "guzel", "sik", "kaliteli" gibi Trendyol aramasinda ise yaramayan sifatlari yazma; bunlari uygun kesim ya da modele cevir (ciddi mont -> "kaban" veya "yun kaban"). Birden fazla marka istenirse her marka icin ayri arama yaz. En fazla 3 arama. Fiyat yazma; "1500u gecmesin", "1500 alti" gibi ifadeleri max yap. ONEMLI: "daha ucuzu", "baska renk", "baska marka", "bunun ... olani", "daha bol", "kapsonlusu" gibi kisa istekler HER ZAMAN onceki aramanin devamidir. Onceki aramadaki urun turunu ve diger ozellikleri koru, sadece istenen seyi degistir (ornek: onceki "siyah baggy kargo pantolon", istek "bunun beji" -> "bej baggy kargo pantolon"). Baslik da ayni urunu anlatsin.';
   const user = `${hist ? 'Onceki adimlar:\n' + hist + '\n' : ''}Cinsiyet: ${profile.gender || 'belirtilmedi'}${profile.budget ? ', genel butce ust siniri ' + profile.budget + ' TL' : ''}\nYeni istek: ${query}`;
   try {
     const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
@@ -112,9 +149,11 @@ async function understand(query, history, profile, env) {
     const out = typeof r.response === 'string' ? parseJson(r.response) : r.response;
     const qs = (Array.isArray(out?.qs) ? out.qs : out?.q ? [out.q] : []).map((q) => String(q).trim().slice(0, 80)).filter(Boolean).slice(0, 3);
     if (!qs.length) return fallback;
-    const plan = { qs, title: String(out.title || qs[0]).slice(0, 60), min: num(out.min), max: num(out.max) };
+    const brands = (Array.isArray(out.brands) ? out.brands : []).map((b) => String(b).trim()).filter(isKnownBrand).slice(0, 4);
+    const plan = { auto: !(Array.isArray(out.brands) && out.brands.length === 0 && qs.some((q) => isKnownBrand(q.split(' ')[0]))), qs: brands.length ? [...brands.map((b) => `${b} ${qs[0]}`), qs[0]] : qs, title: String(out.title || qs[0]).slice(0, 60), min: num(out.min), max: num(out.max) };
     const pf = priceFrom(query);
     if (plan.max == null && pf.max != null) plan.max = pf.max;
+    if (plan.max == null && last?.max && !/pahal|kaliteli|premium/i.test(query)) plan.max = num(last.max);
     if (plan.max == null && profile.budget) plan.max = num(profile.budget);
     return plan;
   } catch {
@@ -132,26 +171,33 @@ function priceFrom(text) {
 }
 
 const TY_CDN = 'https://cdn.dsmcdn.com';
-const trLower = (s) => String(s || '').toLocaleLowerCase('tr-TR');
+function trLower(s) { return String(s || '').toLocaleLowerCase('tr-TR'); }
 
-async function trendyolSearch(query, plan, profile, exclude) {
+async function trendyolSearch(query, plan, profile, exclude, excludeBrands) {
   const q = encodeURIComponent(query);
   const g = profile.gender === 'erkek' ? 2 : profile.gender === 'kadın' ? 1 : 0;
   const prc = plan.min != null || plan.max != null ? `&prc=${Math.floor(plan.min || 0)}-${Math.ceil(plan.max || 999999)}` : '';
-  const page = await fetchPage(`https://www.trendyol.com/sr?q=${q}${g ? '&wg=' + g : ''}${prc}`);
-  const list = page.html ? productsFromHtml(page.html) : [];
-  const words = trLower(query).split(/\s+/).filter((w) => w.length > 2 && !['erkek', 'kadın', 'unisex', 'çocuk'].includes(w));
+  const base = `https://www.trendyol.com/sr?q=${q}${g ? '&wg=' + g : ''}${prc}`;
+  const pages = await Promise.all([fetchPage(base), fetchPage(base + '&pi=2')]);
+  const list = pages.flatMap((pg) => (pg.html ? productsFromHtml(pg.html) : []));
+  const words = trLower(query).split(/\s+/).filter((w) => w.length > 2 && !['erkek', 'kadın', 'unisex', 'çocuk'].includes(w) && !KNOWN_BRANDS.includes(w));
   const out = [];
+  const seen = new Set();
   for (const p of list) {
+    const brand = (typeof p.brand === 'string' ? p.brand : p.brand?.name) || '';
+    if (!isKnownBrand(brand) || excludeBrands.has(normBrand(brand))) continue;
     const url = p.url ? new URL(p.url, 'https://www.trendyol.com').href.split('?')[0] : null;
-    if (!url || exclude.has(normUrl(url))) continue;
-    const name = trLower(p.name) + ' ' + trLower(p.category?.name) + ' ' + trLower(typeof p.brand === 'string' ? p.brand : p.brand?.name);
-    if (words.length && !words.some((w) => name.includes(w))) continue;
+    if (!url || seen.has(url) || exclude.has(normUrl(url))) continue;
+    const name = trLower(p.name) + ' ' + trLower(p.category?.name) + ' ' + trLower(brand);
+    if (words.length && !name.includes(words[words.length - 1].slice(0, Math.max(4, words[words.length - 1].length - 2)))) continue;
+    if (/çocuk|bebek|kız çocuk|erkek çocuk/.test(trLower(p.name)) && !/çocuk|bebek/.test(trLower(query))) continue;
     const price = num(p.price?.current ?? p.price?.discountedPrice ?? p.price?.sellingPrice ?? p.price?.originalPrice ?? p.price);
     if (plan.max && price && price > plan.max * 1.05) continue;
+    if (plan.min && price && price < plan.min * 0.95) continue;
     const img = Array.isArray(p.images) ? p.images[0] : p.image;
+    seen.add(url);
     out.push({
-      url, store: 'Trendyol', brand: (typeof p.brand === 'string' ? p.brand : p.brand?.name) || 'Trendyol', name: tidyName(p.name || '', typeof p.brand === 'string' ? p.brand : p.brand?.name),
+      url, store: 'Trendyol', brand, name: tidyName(p.name || '', brand),
       price, currency: 'TRY', image: img ? (img.startsWith('http') ? img : TY_CDN + img) : null, trackable: true, verified: true,
     });
     if (out.length >= 12) break;

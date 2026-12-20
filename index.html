@@ -395,7 +395,7 @@ function turnHtml(t, latest){
     return `<div class="turn">${head}<div class="note"><b>Şu an olmadı.</b><br>${esc(t.error)}<button class="btn secondary" data-retry>Tekrar dene</button></div></div>`;
   }
   if (!t.products.length){
-    return `<div class="turn">${head}<div class="note"><b>Satışta uygun ürün çıkmadı.</b><br>Bütçeyi biraz aç ya da isteği başka kelimelerle yaz.</div></div>`;
+    return `<div class="turn">${head}<div class="note"><b>Tanınan markalarda uygun ürün çıkmadı.</b><br>Bütçeyi biraz aç ya da isteği başka kelimelerle yaz.</div></div>`;
   }
   const stores = [...new Set(t.products.map(p => p.store))];
   const meta = `${t.products.length} ürün · ${stores.slice(0,3).join(', ')}${stores.length > 3 ? ' ve diğerleri' : ''}`;
@@ -439,10 +439,10 @@ async function runSearch(query){
     if (PREVIEW) res = await previewSearch(query, prev.length);
     else res = await api('/search', { method:'POST', body: JSON.stringify({
       query, profile: S.profile,
-      history: prev.map(t => ({ query: t.query, searched: t.q || t.title, shown: t.products.map(p => `${p.brand} ${p.name} ${p.price ? Math.round(p.price)+' TL' : ''}`) })),
+      history: prev.map(t => ({ query: t.query, searched: t.q || t.title, max: t.max, prices: t.products.map(p => p.price).filter(Boolean), brands: [...new Set(t.products.map(p => p.brand))], shown: t.products.map(p => `${p.brand} ${p.name} ${p.price ? Math.round(p.price)+' TL' : ''}`) })),
       exclude: prev.flatMap(t => t.products.map(p => p.url)),
     }) });
-    Object.assign(turn, { loading:false, title: res.title, q: res.q, products: res.products || [] });
+    Object.assign(turn, { loading:false, title: res.title, q: res.q, max: res.max, products: res.products || [] });
   } catch (e) {
     Object.assign(turn, { loading:false, error: e.message || 'Bağlantı sorunu' });
   }
