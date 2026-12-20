@@ -86,7 +86,7 @@ async function search(body, env) {
   const exclude = new Set((body.exclude || []).map(normUrl));
 
   const prompt = buildPrompt(query, history, profile);
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -96,8 +96,8 @@ async function search(body, env) {
       generationConfig: { temperature: 0.4 },
     }),
   });
-  if (r.status === 429) throw new Error('Arama kotası doldu, biraz sonra tekrar dene');
-  if (!r.ok) throw new Error('Arama yapılamadı');
+  if (r.status === 429) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch {} throw new Error('Arama kotası doldu: ' + m.slice(0, 300)); }
+  if (!r.ok) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch {} throw new Error('Arama yapılamadı (' + r.status + ') ' + m.slice(0, 200)); }
   const data = await r.json();
   const cand = data.candidates?.[0];
   const text = (cand?.content?.parts || []).map((p) => p.text || '').join('');
