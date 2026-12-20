@@ -1,6 +1,5 @@
 // Buldum sunucusu (Cloudflare Worker)
-// Gerekli ayarlar: KV baglantisi DB, gizli degisken GEMINI_KEY. Bildirim anahtarlari ilk calismada KV'de kendiliginden uretilir.
-// Istege bagli: GEMINI_MODEL (varsayilan gemini-2.5-flash)
+// Gerekli ayarlar: KV baglantisi DB ve Workers AI baglantisi AI. Bildirim anahtarlari ilk calismada KV'de kendiliginden uretilir.
 
 const STORES = {
   'trendyol.com': 'Trendyol',
@@ -63,8 +62,9 @@ export default {
         await refreshDevice(device, env);
         return json(await getTracked(device, env));
       }
+      if (url.pathname === '/debug') return json(await debugSearch(url.searchParams.get('q') || 'siyah kargo pantolon'));
       if (url.pathname === '/vapid') return json({ key: (await getVapid(env)).pub });
-      if (url.pathname === '/') return json({ ok: true, name: 'Buldum', ai: !!env.GEMINI_KEY });
+      if (url.pathname === '/') return json({ ok: true, name: 'Buldum', ai: !!env.AI });
       return json({ error: 'Bulunamadı' }, 404);
     } catch (e) {
       return json({ error: e.message || 'Sunucu hatası' }, 500);
@@ -80,80 +80,110 @@ export default {
 async function search(body, env) {
   const query = String(body.query || '').trim().slice(0, 400);
   if (!query) throw new Error('Boş istek');
-  if (!env.GEMINI_KEY) throw new Error('Sunucuda Gemini anahtarı yok');
   const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
   const profile = body.profile || {};
   const exclude = new Set((body.exclude || []).map(normUrl));
-
-  const prompt = buildPrompt(query, history, profile);
-  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: { temperature: 0.4 },
-    }),
-  });
-  if (r.status === 429) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch {} throw new Error('Arama kotası doldu: ' + m.slice(0, 300)); }
-  if (!r.ok) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch {} throw new Error('Arama yapılamadı (' + r.status + ') ' + m.slice(0, 200)); }
-  const data = await r.json();
-  const cand = data.candidates?.[0];
-  const text = (cand?.content?.parts || []).map((p) => p.text || '').join('');
-  const parsed = parseJson(text) || {};
-  const items = Array.isArray(parsed.products) ? parsed.products : [];
-
-  // Modelin verdigi linkler + Google arama kaynaklari
+  const plan = await understand(query, history, profile, env);
+  const lists = await Promise.all(plan.qs.map((q) => trendyolSearch(q, plan, profile, exclude)));
   const seen = new Set();
-  const candidates = [];
-  for (const it of items) {
-    const u = cleanUrl(it.url);
-    if (!u || seen.has(normUrl(u)) || exclude.has(normUrl(u))) continue;
-    seen.add(normUrl(u));
-    candidates.push({ ...it, url: u });
-  }
-  const chunks = (cand?.groundingMetadata?.groundingChunks || []).map((c) => c.web?.uri).filter(Boolean);
-  if (candidates.length < 8 && chunks.length) {
-    const resolved = await Promise.all(chunks.slice(0, 10).map(resolveRedirect));
-    for (const u0 of resolved) {
-      const u = cleanUrl(u0);
-      if (!u || seen.has(normUrl(u)) || exclude.has(normUrl(u))) continue;
-      seen.add(normUrl(u));
-      candidates.push({ url: u });
+  const products = [];
+  for (let i = 0; products.length < 12 && lists.some((l) => l.length > i); i++) {
+    for (const l of lists) {
+      const p = l[i];
+      if (p && !seen.has(p.url)) { seen.add(p.url); products.push(p); }
     }
   }
-
-  const checked = await Promise.all(candidates.slice(0, 14).map((c) => verify(c)));
-  const products = checked.filter(Boolean).slice(0, 10);
-  return { title: parsed.title || query, products };
+  return { title: plan.title || query, q: plan.qs[0], min: plan.min ?? null, max: plan.max ?? null, products: products.slice(0, 12) };
 }
 
-function buildPrompt(query, history, profile) {
-  const p = [];
-  if (profile.gender && profile.gender !== 'farketmez') p.push(`Cinsiyet: ${profile.gender}`);
-  if (profile.top) p.push(`Üst beden: ${profile.top}`);
-  if (profile.bottom) p.push(`Alt beden: ${profile.bottom}`);
-  if (profile.shoe) p.push(`Ayakkabı numarası: ${profile.shoe}`);
-  if (profile.styles?.length) p.push(`Sevdiği tarz: ${profile.styles.join(', ')}`);
-  if (profile.budget) p.push(`Genel bütçe üst sınırı: ${profile.budget} TL`);
-  const hist = history
-    .map((h, i) => `${i + 1}. istek: "${h.query}"${h.shown?.length ? `\n   Gösterilenler: ${h.shown.slice(0, 6).join(' | ')}` : ''}`)
-    .join('\n');
-  return `Türkiye'deki online mağazalardan kıyafet, ayakkabı ve aksesuar bulan bir alışveriş aracısın. Kullanıcı sokak ağzıyla, kısa ve gündelik yazar; ne istediğini doğru anla.
+// Kullanicinin sokak agziyla yazdigini Trendyol aramalarina ve fiyat araligina cevirir (Cloudflare Workers AI).
+async function understand(query, history, profile, env) {
+  const fallback = { qs: [query.replace(/\d[\d.]*\s*(tl|lira)?/gi, '').replace(/\s+/g, ' ').trim() || query], title: query, ...priceFrom(query) };
+  if (!env.AI) return fallback;
+  const hist = history.map((h, i) => `${i + 1}. ${h.query}${h.searched ? ' -> aranan: ' + h.searched : ''}`).join('\n');
+  const sys = 'Turkce kiyafet alisveris asistanisin. Kullanicinin istegini Trendyol arama kutusuna yazilacak aramalara cevir. Sadece JSON dondur: {"qs":["arama 1","arama 2"],"title":"2-5 kelimelik duzgun Turkce baslik","min":null,"max":null}. Kurallar: her arama 2-4 kelime olsun ve su sirayla yazilsin: renk, marka, kesim, urun turu (ornek: "siyah baggy kargo pantolon", "beyaz nike sneaker", "lacivert takim elbise"). "ciddi", "guzel", "sik", "kaliteli" gibi Trendyol aramasinda ise yaramayan sifatlari yazma; bunlari uygun kesim ya da modele cevir (ciddi mont -> "kaban" veya "yun kaban"). Birden fazla marka istenirse her marka icin ayri arama yaz. En fazla 3 arama. Fiyat yazma; "1500u gecmesin", "1500 alti" gibi ifadeleri max yap. "daha ucuzu", "baska renk", "bunun ...si" gibi istekler onceki aramanin devamidir: onceki aramayi degistir; "daha ucuzu" icin max degerini onceki fiyatlarin altina indir.';
+  const user = `${hist ? 'Onceki adimlar:\n' + hist + '\n' : ''}Cinsiyet: ${profile.gender || 'belirtilmedi'}${profile.budget ? ', genel butce ust siniri ' + profile.budget + ' TL' : ''}\nYeni istek: ${query}`;
+  try {
+    const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+      messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+      max_tokens: 250,
+      temperature: 0.2,
+    });
+    const out = typeof r.response === 'string' ? parseJson(r.response) : r.response;
+    const qs = (Array.isArray(out?.qs) ? out.qs : out?.q ? [out.q] : []).map((q) => String(q).trim().slice(0, 80)).filter(Boolean).slice(0, 3);
+    if (!qs.length) return fallback;
+    const plan = { qs, title: String(out.title || qs[0]).slice(0, 60), min: num(out.min), max: num(out.max) };
+    const pf = priceFrom(query);
+    if (plan.max == null && pf.max != null) plan.max = pf.max;
+    if (plan.max == null && profile.budget) plan.max = num(profile.budget);
+    return plan;
+  } catch {
+    return fallback;
+  }
+}
 
-Kullanıcı bilgisi:
-${p.join('\n') || 'Belirtilmedi'}
+function priceFrom(text) {
+  const t = text.toLowerCase();
+  const m = t.match(/(\d[\d.]*)\s*(?:tl|lira)?\s*(?:'?[uüiıea]?\s*)?(?:alt[ıi]|ge[cç]mesin|ge[cç]meyen|max|maksimum|kadar|civar)/);
+  if (m) return { max: num(m[1]) };
+  const r = t.match(/(\d[\d.]*)\s*[-–]\s*(\d[\d.]*)/);
+  if (r) return { min: num(r[1]), max: num(r[2]) };
+  return {};
+}
 
-${hist ? `Bu aramanın önceki adımları (yeni istek bunların devamı olabilir, örn. "bunun açık renklisi", "daha ucuzu"):\n${hist}\n` : ''}
-Yeni istek: "${query}"
+const TY_CDN = 'https://cdn.dsmcdn.com';
+const trLower = (s) => String(s || '').toLocaleLowerCase('tr-TR');
 
-Görev: Google araması yap ve isteğe uyan, şu an satışta olan gerçek ürünleri bul. Sadece şu sitelerdeki TEK ÜRÜN sayfalarını kullan (kategori, arama veya kampanya sayfası olmaz): ${Object.keys(STORES).join(', ')}.
-Farklı mağazalardan ve farklı markalardan çeşit sun. Fiyat bütçeyi aşmasın. Önceki adımlarda gösterilen ürünleri tekrar verme.
+async function trendyolSearch(query, plan, profile, exclude) {
+  const q = encodeURIComponent(query);
+  const g = profile.gender === 'erkek' ? 2 : profile.gender === 'kadın' ? 1 : 0;
+  const prc = plan.min != null || plan.max != null ? `&prc=${Math.floor(plan.min || 0)}-${Math.ceil(plan.max || 999999)}` : '';
+  const page = await fetchPage(`https://www.trendyol.com/sr?q=${q}${g ? '&wg=' + g : ''}${prc}`);
+  const list = page.html ? productsFromHtml(page.html) : [];
+  const words = trLower(query).split(/\s+/).filter((w) => w.length > 2 && !['erkek', 'kadın', 'unisex', 'çocuk'].includes(w));
+  const out = [];
+  for (const p of list) {
+    const url = p.url ? new URL(p.url, 'https://www.trendyol.com').href.split('?')[0] : null;
+    if (!url || exclude.has(normUrl(url))) continue;
+    const name = trLower(p.name) + ' ' + trLower(p.category?.name) + ' ' + trLower(typeof p.brand === 'string' ? p.brand : p.brand?.name);
+    if (words.length && !words.some((w) => name.includes(w))) continue;
+    const price = num(p.price?.current ?? p.price?.discountedPrice ?? p.price?.sellingPrice ?? p.price?.originalPrice ?? p.price);
+    if (plan.max && price && price > plan.max * 1.05) continue;
+    const img = Array.isArray(p.images) ? p.images[0] : p.image;
+    out.push({
+      url, store: 'Trendyol', brand: (typeof p.brand === 'string' ? p.brand : p.brand?.name) || 'Trendyol', name: tidyName(p.name || '', typeof p.brand === 'string' ? p.brand : p.brand?.name),
+      price, currency: 'TRY', image: img ? (img.startsWith('http') ? img : TY_CDN + img) : null, trackable: true, verified: true,
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
 
-Cevabın SADECE şu JSON olsun, başka hiçbir yazı olmasın:
-{"title":"isteğin 2-5 kelimelik düzgün Türkçe özeti","products":[{"brand":"Marka","name":"Ürün adı (model + renk)","price":1299.99,"store":"Mağaza","url":"https://..."}]}
-En fazla 10 ürün ver. Emin olmadığın linki yazma.`;
+function productsFromHtml(html) {
+  const m = html.match(/window\["__single-search-result__PROPS"\]\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/);
+  if (!m) return [];
+  try {
+    const d = JSON.parse(m[1]);
+    return d.data?.products || d.products || [];
+  } catch {
+    return [];
+  }
+}
+
+async function debugSearch(q) {
+  const res = {};
+  const e = encodeURIComponent(q);
+  try {
+    const r = await fetch(`https://public.trendyol.com/discovery-web-searchgateway-service/api/infinite-scroll/sr?q=${e}&qt=${e}&st=${e}&os=1&pi=1&culture=tr-TR&pId=0`, { headers: { 'User-Agent': UA, Accept: 'application/json', Origin: 'https://www.trendyol.com', Referer: 'https://www.trendyol.com/' } });
+    const t = await r.text();
+    res.api = { status: r.status, len: t.length, head: t.slice(0, 300) };
+  } catch (err) { res.api = { error: String(err) }; }
+  try {
+    const r = await fetch(`https://www.trendyol.com/sr?q=${e}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR' } });
+    const t = await r.text();
+    res.html = { status: r.status, len: t.length, found: productsFromHtml(t).length, marker: t.indexOf('INITIAL_STATE') };
+  } catch (err) { res.html = { error: String(err) }; }
+  return res;
 }
 
 function parseJson(text) {

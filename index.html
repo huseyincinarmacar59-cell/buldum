@@ -439,10 +439,10 @@ async function runSearch(query){
     if (PREVIEW) res = await previewSearch(query, prev.length);
     else res = await api('/search', { method:'POST', body: JSON.stringify({
       query, profile: S.profile,
-      history: prev.map(t => ({ query: t.query, shown: t.products.map(p => `${p.brand} ${p.name} ${p.price ? Math.round(p.price)+' TL' : ''}`) })),
+      history: prev.map(t => ({ query: t.query, searched: t.q || t.title, shown: t.products.map(p => `${p.brand} ${p.name} ${p.price ? Math.round(p.price)+' TL' : ''}`) })),
       exclude: prev.flatMap(t => t.products.map(p => p.url)),
     }) });
-    Object.assign(turn, { loading:false, title: res.title, products: res.products || [] });
+    Object.assign(turn, { loading:false, title: res.title, q: res.q, products: res.products || [] });
   } catch (e) {
     Object.assign(turn, { loading:false, error: e.message || 'Bağlantı sorunu' });
   }
