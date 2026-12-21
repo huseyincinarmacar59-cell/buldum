@@ -175,14 +175,13 @@ body.typing .tabbar{display:none}
 .delta.same{color:var(--label2)}
 
 /* Sayfa (sheet) */
-.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40}
-.scrim.on{opacity:1;pointer-events:auto}
+.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;z-index:40}
+.scrim.on{pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;max-height:92dvh;overflow-y:auto;border-radius:34px 34px 0 0;
   background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
-  transform:translateY(105%);transition:transform .42s cubic-bezier(.2,.9,.25,1);z-index:41;padding:8px 20px calc(env(safe-area-inset-bottom) + 24px);
-  box-shadow:0 -10px 40px rgba(0,0,0,.15)}
-.sheet.on{transform:none}
-.grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto 12px}
+  transform:translateY(110%);z-index:41;padding:8px 20px calc(env(safe-area-inset-bottom) + 24px);
+  box-shadow:0 -10px 40px rgba(0,0,0,.15);overscroll-behavior:contain;visibility:hidden;border-top:.5px solid var(--glass-brd)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:-8px auto 4px;padding:14px 0;background-clip:content-box;cursor:grab;touch-action:none;box-sizing:content-box}
 .sh-top{display:flex;justify-content:flex-end;margin-bottom:4px}
 .closeb{width:30px;height:30px;border-radius:50%;background:rgba(118,118,128,.16);display:grid;place-items:center;color:var(--label2)}
 .closeb .ico{width:14px;height:14px;stroke-width:2.6}
@@ -215,6 +214,35 @@ body.typing .tabbar{display:none}
 .field input{flex:1;border:0;outline:0;background:none;font-size:17px}
 .field span{color:var(--label2)}
 
+/* Basinca aninda geri bildirim */
+.card,.chip,.tab,.examples button,.row,.trow,.btn,.iconbtn,.closeb,.send,.tag,.seg button{transition:transform 120ms ease-out, opacity 120ms ease-out}
+.card:active,.trow:active,.examples button:active{transform:scale(.97)}
+.chip:active,.tag:active,.btn:active,.seg button:active{transform:scale(.96)}
+.tab:active,.iconbtn:active,.closeb:active{transform:scale(.9)}
+.row:active{opacity:.6}
+.card .ph{transition:box-shadow 160ms ease-out}
+.card:active .ph{box-shadow:0 0 0 2px var(--acc)}
+/* Ust kenarda kaydirma efekti: icerik durum cubugunun altina sertce degil yumusakca girer */
+.edge-top{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 22px);z-index:15;pointer-events:none;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  -webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent);
+  background:linear-gradient(var(--bg),transparent);opacity:0;transition:opacity 200ms ease}
+.edge-top.on{opacity:1}
+@media (prefers-reduced-motion: reduce){
+  .view.on,.card{animation:none!important}
+  .card,.chip,.tab,.btn,.row,.trow{transition:opacity 150ms ease!important}
+  .card:active,.chip:active,.tab:active,.btn:active,.trow:active{transform:none}
+}
+@media (prefers-reduced-transparency: reduce){
+  .glass,.sheet,.edge-top{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .glass{background:var(--bg2)!important}
+  .sheet{background:var(--bg)!important}
+}
+@media (prefers-contrast: more){
+  .glass{background:var(--bg2)!important;box-shadow:inset 0 0 0 1px var(--label)!important}
+  .sheet{border-top:1px solid var(--label)}
+  :root{--label2:var(--label)}
+}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-140%);padding:12px 18px;border-radius:22px;font-size:15px;font-weight:500;z-index:60;transition:transform .4s cubic-bezier(.2,.9,.25,1);max-width:90vw;text-align:center;letter-spacing:-.24px}
 .toast.on{transform:translate(-50%,0)}
 .badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;background:var(--bg2);font-size:12px;color:var(--label2);font-weight:500;letter-spacing:0;vertical-align:middle}
@@ -271,6 +299,7 @@ body.typing .tabbar{display:none}
   <feGaussianBlur in="n" stdDeviation="2" result="bn"/>
   <feDisplacementMap in="SourceGraphic" in2="bn" scale="38" xChannelSelector="R" yChannelSelector="B"/>
 </filter></svg>
+<div class="edge-top" id="edgeTop"></div>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet"></div>
 <div class="toast glass" id="toast"></div>
@@ -420,7 +449,7 @@ function bindCards(root){
     const p = JSON.parse(c.dataset.p);
     c.onclick = (e) => {
       const f = e.target.closest('[data-fav]');
-      if (f){ e.stopPropagation(); toggleFav(p); f.classList.toggle('on', isFav(p)); f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); return; }
+      if (f){ e.stopPropagation(); navigator.vibrate && navigator.vibrate(8); toggleFav(p); f.classList.toggle('on', isFav(p)); f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); return; }
       openProduct(p);
     };
   });
@@ -460,13 +489,104 @@ $('#newBtn').onclick = () => { if (!S.feed.length) return; S.feed = []; save(); 
 
 /* ---------- Urun sayfasi ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
-function openSheet(html){ sheet.innerHTML = `<div class="grab"></div>` + html; sheet.scrollTop = 0; requestAnimationFrame(() => { scrim.classList.add('on'); sheet.classList.add('on'); }); }
-function closeSheet(){ scrim.classList.remove('on'); sheet.classList.remove('on'); }
-scrim.onclick = closeSheet;
-let sy = null;
-sheet.addEventListener('touchstart', e => { sy = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive:true });
-sheet.addEventListener('touchmove', e => { if (sy == null) return; const d = e.touches[0].clientY - sy; if (d > 0){ sheet.style.transition = 'none'; sheet.style.transform = `translateY(${d}px)`; } }, { passive:true });
-sheet.addEventListener('touchend', e => { if (sy == null) return; const d = e.changedTouches[0].clientY - sy; sheet.style.transition = ''; sheet.style.transform = ''; if (d > 110) closeSheet(); sy = null; });
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* Yay (spring): Apple'in damping + response parametreleri. Her an yakalanabilir, hizi korur. */
+function spring(get, set, to, { damping = 1, response = 0.35, velocity = 0, onDone } = {}){
+  const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
+  let x = get(), v = velocity, last = performance.now(), id;
+  const step = (now) => {
+    let dt = Math.min(0.032, (now - last) / 1000); last = now;
+    for (let i = 0; i < 4; i++){ const a = -k * (x - to) - c * v; v += a * dt / 4; x += v * dt / 4; }
+    if (Math.abs(x - to) < 0.3 && Math.abs(v) < 8){ set(to, 0); onDone && onDone(); return; }
+    set(x, v); id = requestAnimationFrame(step);
+  };
+  id = requestAnimationFrame(step);
+  return { stop(){ cancelAnimationFrame(id); }, velocity: () => v };
+}
+const project = (v, d = 0.998) => (v / 1000) * d / (1 - d);
+const rubber = (over, dim, c = 0.55) => (over * dim * c) / (dim + c * Math.abs(over));
+
+const SH = { y: 0, v: 0, open: false, anim: null, h: () => sheet.offsetHeight || innerHeight * 0.8 };
+function setSheet(y, v = 0){
+  SH.y = y; SH.v = v;
+  sheet.style.transform = `translate3d(0,${y}px,0)`;
+  scrim.style.opacity = Math.max(0, Math.min(1, 1 - y / SH.h()));
+}
+function animateSheet(to, opts = {}){
+  SH.anim && SH.anim.stop();
+  if (reduceMotion.matches){
+    sheet.style.transition = 'opacity 200ms ease'; setSheet(to); sheet.style.opacity = to > 0 ? 0 : 1;
+    setTimeout(() => { sheet.style.transition = ''; opts.onDone && opts.onDone(); }, 200); return;
+  }
+  sheet.style.opacity = 1;
+  SH.anim = spring(() => SH.y, setSheet, to, opts);
+}
+function openSheet(html){
+  const st = sheet.scrollTop;
+  sheet.innerHTML = `<div class="grab" data-grab></div>` + html;
+  if (SH.open){ sheet.scrollTop = st; return; }
+  SH.open = true; sheet.scrollTop = 0;
+  sheet.style.visibility = 'visible';
+  if (!SH.anim) setSheet(SH.h());           /* acilis: bulundugu yerden baslar, kesilirse oradan devam eder */
+  scrim.classList.add('on');
+  animateSheet(0, { damping: 1, response: 0.38, velocity: SH.v });
+}
+function closeSheet(velocity = 0){
+  SH.open = false; scrim.classList.remove('on');
+  animateSheet(SH.h() + 20, { damping: 1, response: 0.32, velocity, onDone: () => { if (!SH.open){ sheet.style.visibility = 'hidden'; SH.anim = null; } } });
+}
+scrim.addEventListener('pointerdown', () => closeSheet());
+
+/* Surukleme: parmakla 1:1, birakinca hiz devredilir, momentum hedefi belirler */
+let drag = null;
+const hist = [];
+function dragStart(y, fromGrab){
+  drag = { startY: y, base: SH.y, decided: fromGrab, active: fromGrab, fromGrab };
+  hist.length = 0; hist.push({ y, t: performance.now() });
+  if (fromGrab){ SH.anim && SH.anim.stop(); }
+}
+function dragMove(y, e){
+  if (!drag) return;
+  const dy = y - drag.startY;
+  if (!drag.decided){
+    if (Math.abs(dy) < 10) return;                      /* 10px esik: niyet belli olsun */
+    drag.decided = true;
+    drag.active = dy > 0 && sheet.scrollTop <= 0;
+    if (drag.active){ SH.anim && SH.anim.stop(); drag.startY = y; drag.base = SH.y; }
+  }
+  if (!drag.active) return;
+  e && e.cancelable && e.preventDefault();
+  let ny = drag.base + (y - drag.startY);
+  if (ny < 0) ny = -rubber(-ny, SH.h());                /* yukari cekince yumusak direnc */
+  setSheet(ny);
+  hist.push({ y, t: performance.now() }); if (hist.length > 6) hist.shift();
+}
+function dragEnd(){
+  if (!drag) return;
+  const was = drag; drag = null;
+  if (!was.active) return;
+  const a = hist[0], b = hist[hist.length - 1];
+  const v = b && a && b.t > a.t ? (b.y - a.y) / ((b.t - a.t) / 1000) : 0;
+  const end = SH.y + project(v);
+  if (end > SH.h() * 0.45) closeSheet(v);
+  else animateSheet(0, { damping: Math.abs(v) > 300 ? 0.8 : 1, response: 0.3, velocity: v });
+}
+sheet.addEventListener('touchstart', e => dragStart(e.touches[0].clientY, !!e.target.closest('[data-grab]')), { passive: true });
+sheet.addEventListener('touchmove', e => dragMove(e.touches[0].clientY, e), { passive: false });
+sheet.addEventListener('touchend', dragEnd);
+sheet.addEventListener('touchcancel', dragEnd);
+sheet.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' || !e.target.closest('[data-grab]')) return;
+  e.target.setPointerCapture(e.pointerId); dragStart(e.clientY, true);
+  const mv = ev => dragMove(ev.clientY), up = () => { dragEnd(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && SH.open) closeSheet(); });
+
+/* Ust kenar efekti: sadece icerik ustte kaydiginda */
+const edge = $('#edgeTop');
+addEventListener('scroll', () => edge.classList.toggle('on', scrollY > 8), { passive: true });
 
 function openProduct(p){
   const fav = isFav(p), tr = isTracked(p);
@@ -489,7 +609,7 @@ function openProduct(p){
     </div>
     ${canTrack ? '' : `<div class="hint">Bu mağaza fiyatı otomatik okumaya izin vermiyor, takip edilemiyor.</div>`}
   `);
-  sheet.querySelector('[data-close]').onclick = closeSheet;
+  sheet.querySelector('[data-close]').onclick = () => closeSheet();
   sheet.querySelector('[data-act=fav]').onclick = (e) => { toggleFav(p); renderFeed(); openProductKeep(p); };
   const t = sheet.querySelector('[data-act=track]');
   if (t) t.onclick = async () => {
@@ -500,7 +620,7 @@ function openProduct(p){
   };
   sheet.querySelector('[data-act=similar]').onclick = () => { closeSheet(); runSearch(`Şuna benzer başka seçenekler: ${p.brand} ${p.name}`); };
 }
-function openProductKeep(p){ const st = sheet.scrollTop; openProduct(p); sheet.scrollTop = st; }
+function openProductKeep(p){ openProduct(p); }
 
 function toggleFav(p){
   if (isFav(p)) S.favs = S.favs.filter(f => keyOf(f.url) !== keyOf(p.url));
@@ -606,7 +726,7 @@ function openTrack(t){
       <a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">${ico('bag')}Mağazada Aç</a>
       <button class="btn secondary danger" data-act="rm">Takibi Bırak</button>
     </div>`);
-  sheet.querySelector('[data-close]').onclick = closeSheet;
+  sheet.querySelector('[data-close]').onclick = () => closeSheet();
   const inp = sheet.querySelector('#target');
   inp.onchange = async () => {
     const v = parseFloat(inp.value.replace(/\./g,'').replace(',','.')) || null;
