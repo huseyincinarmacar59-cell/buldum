@@ -115,9 +115,6 @@ main{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset
 .chip{flex:none;height:38px;padding:0 16px;border-radius:19px;font-size:15px;letter-spacing:-.24px}
 .note{background:var(--bg2);border-radius:16px;padding:16px;font-size:15px;line-height:20px;color:var(--label2);letter-spacing:-.24px}
 .note b{color:var(--label);font-weight:600}
-.note.joke{background:var(--bg2);box-shadow:inset 0 0 0 1.5px var(--acc)}
-.jtag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;background:var(--acc);color:#111;font-size:12px;font-weight:700;letter-spacing:0;transform:rotate(-2deg);margin-bottom:10px}
-.jtext{color:var(--label);font-size:17px;line-height:23px;font-weight:500;letter-spacing:-.3px}
 .note .btn{margin-top:12px}
 
 /* Alt bolum */
@@ -390,9 +387,6 @@ function renderFeed(){
 
 function turnHtml(t, latest){
   const head = (t.title && t.title !== t.query ? `<div class="turn-q">${esc(t.query)}</div>` : '') + `<h2 class="turn-t">${esc(t.title || t.query)}</h2>`;
-  if (t.joke){
-    return `<div class="turn"><h2 class="turn-t">${esc(t.query)}</h2><div class="note joke"><span class="jtag">${esc(t.joke.label)}</span><div class="jtext">${esc(t.joke.text)}</div></div></div>`;
-  }
   if (t.loading){
     return `<div class="turn">${head}<div class="turn-m">Mağazalar taranıyor</div>
       <div class="grid">${Array.from({length:4}).map(() => `<div class="card sk"><div class="ph"></div><div class="l s"></div><div class="l"></div></div>`).join('')}</div></div>`;
@@ -432,32 +426,11 @@ function bindCards(root){
   });
 }
 
-const JOKES = [
-  { match: /p[iı]r[iı]?\s*meta|primeta/i, label: 'Gereksiz arama', lines: [
-    'Pirimeta mı? Patron, Buldum bunu aramayı reddediyor. Başka bir şey yaz.',
-    'Bu aramayı kimse görmedi, rahat ol. Şimdi düzgün bir şey arayalım.',
-    'Pirimeta aramak için uygulama mı açtın? Dolabın buna ihtiyaç duymuyor.',
-    'Buldum her şeyi bulur ama bunu bulmaz. Kendine iyi bak.',
-    'Bu arama geçmişe yazılsa utanırdık. Hadi yeni bir şey dene.',
-  ] },
-];
-function jokeFor(q){
-  if (S.profile.funny === false) return null;
-  const j = JOKES.find(x => x.match.test(q));
-  return j ? { label: j.label, text: j.lines[Math.floor(Math.random() * j.lines.length)] } : null;
-}
-
 async function runSearch(query){
   query = String(query || '').trim();
   if (!query) return;
   if (current !== 'ara') go('ara');
-  const joke = jokeFor(query);
-  if (joke){
-    S.feed.unshift({ id: uid(), query, title: query, joke, products: [] });
-    save(); renderFeed(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
-  const prev = S.feed.filter(t => !t.error && !t.joke).slice(0, 4).reverse();
+  const prev = S.feed.filter(t => !t.error).slice(0, 4).reverse();
   const turn = { id: uid(), query, title: null, loading: true, products: [] };
   S.feed.unshift(turn);
   renderFeed(); window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -693,9 +666,6 @@ function renderProfile(){
     <div class="gh">Bütçe</div>
     <div class="group"><label class="row"><span class="k">Üst sınır</span><input data-k="budget" inputmode="numeric" placeholder="Yok" value="${esc(P.budget)}"><span class="v">TL</span></label></div>
     <div class="gf">Aramada ayrıca fiyat yazarsan o geçerli olur.</div>
-    <div class="gh">Eğlence</div>
-    <div class="group"><button class="row" data-funny><span class="k">Komik etiketler</span><span class="switch ${P.funny!==false?'on':''}"></span></button></div>
-    <div class="gf">Gereksiz aramalara laf sokan etiketler. Kapatırsan normal arama yapılır.</div>
     <div class="gh">Bildirimler</div>
     <div class="group"><button class="row" data-pushrow><span class="k">Fiyat düşüş bildirimi</span><span class="switch ${pushOn?'on':''}"></span></button></div>
     <div class="group">
@@ -707,7 +677,6 @@ function renderProfile(){
   el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { P.gender = b.dataset.g; save(); renderProfile(); });
   el.querySelectorAll('select[data-k], input[data-k]').forEach(i => i.onchange = () => { P[i.dataset.k] = i.value.trim(); save(); });
   el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; P.styles = P.styles.includes(s) ? P.styles.filter(x => x !== s) : [...P.styles, s]; save(); b.classList.toggle('on'); });
-  el.querySelector('[data-funny]').onclick = () => { P.funny = P.funny === false ? true : false; save(); renderProfile(); };
   el.querySelector('[data-pushrow]').onclick = () => { if (pushOn) toast('Kapatmak için iPhone Ayarlar > Bildirimler > Buldum'); else if (isIOS && !standalone) toast('Önce ana ekrana ekle, oradan aç'); else enablePush(); };
   el.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { S[b.dataset.clear] = []; save(); toast('Temizlendi'); renderFeed(); });
 }
